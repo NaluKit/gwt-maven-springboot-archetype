@@ -61,13 +61,16 @@ and the Spring Boot server outputs `Started Application in xxx seconds`.
 
 After you have generated your project from the above steps, you can create a release build and check if it works.
 
-Change directory to your generated project and issue the following commands:
+Change directory to your generated project (the directory that contains the `*-client`, `*-server` and `*-shared`
+modules) and issue the following commands:
 
-1. `mvn clean package`
-1. `cd *-server/target`
-1. `java -jar myapp.war`
+```shell
+mvn clean package
+java -jar *-server/target/*.war
+```
 
-> 📝 Replace `myapp.war` with the name of your war file.
+> 📝 These commands work in a generated project only, not in a clone of this repository. The jar files of the archetypes
+are project templates and can not be started. To test the archetypes themselves, see [Contributing](#contributing).
 
 Open http://localhost:8080 in a browser window to test your release build.
 
@@ -88,6 +91,17 @@ mvn clean verify
 This will generate sample apps that can be found in both the `clean-modular-springboot-webapp` and
 `modular-springboot-webapp` directories, in the `target/test-classes/projects/basic-webapp/project/basic-webapp`
 directory.
+
+To start the generated sample app with the example code, run:
+
+```shell
+java -jar modular-springboot-webapp/target/test-classes/projects/basic-webapp/project/basic-webapp/basic-webapp-server/target/basic-webapp.war
+```
+
+and open http://localhost:8080 in a browser window. To start the other sample app, replace the leading
+`modular-springboot-webapp` with `clean-modular-springboot-webapp`.
+
+> 📝 The sample app of `clean-modular-springboot-webapp` shows an empty page, because it does not contain any example code.
 
 You can also install your modified version of the project locally:
 

@@ -9,8 +9,8 @@
 
   <properties>
     <gwt.version>2.13.1</gwt.version>
-    <snakeyaml.version>2.6</snakeyaml.version>
-    <spring-boot.version>4.1.0</spring-boot.version>
+    <snakeyaml.version>2.7</snakeyaml.version>
+    <spring-boot.version>4.2.1</spring-boot.version>
 
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
   </properties>
@@ -58,12 +58,12 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-compiler-plugin</artifactId>
-          <version>3.12.1</version>
+          <version>3.16.0</version>
         </plugin>
         <plugin>
           <groupId>net.ltgt.gwt.maven</groupId>
           <artifactId>gwt-maven-plugin</artifactId>
-          <version>1.2.0</version>
+          <version>1.4.0</version>
           <extensions>true</extensions>
           <configuration>
             <sourceLevel>17</sourceLevel>
@@ -73,7 +73,7 @@
         <plugin>
           <groupId>org.apache.maven.plugins</groupId>
           <artifactId>maven-source-plugin</artifactId>
-          <version>3.3.0</version>
+          <version>3.5.0</version>
           <executions>
             <execution>
               <id>attach-sources</id>
@@ -94,7 +94,7 @@
         </plugin>
         <plugin>
           <artifactId>maven-war-plugin</artifactId>
-          <version>3.4.0</version>
+          <version>3.5.1</version>
         </plugin>
       </plugins>
     </pluginManagement>

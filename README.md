@@ -38,9 +38,9 @@ The generated project will use the following versions:
 
 * Java 17
 * GWT 2.13.1
-* Spring Boot 4.1.0
+* Spring Boot 4.2.1
 
-> 📝 Maven 2.2 or later is required.
+> 📝 Maven 3.9.0 or later is required.
 
 ### Start the development mode
 

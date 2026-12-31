@@ -98,7 +98,7 @@
         <extensions>true</extensions>
         <configuration>
           <publishingServerId>central</publishingServerId>
-          <autoPublish>true</autoPublish>
+          <autoPublish>false</autoPublish>
           <deploymentName>gwt-maven-springboot-archetypes ${project.version}</deploymentName>
         </configuration>
         <!-- Note: "manual" configuration (no "extensions=true") to prevent

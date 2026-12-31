@@ -112,5 +112,21 @@ mvn clean install
 Then use the `mvn archetype:generate` command from above, except for the `-DarchetypeVersion` argument which you'll
 replace with `HEAD-SNAPSHOT`.
 
+## Releasing the archetypes
+
+Releases are done with the [Release](.github/workflows/release.yaml) workflow:
+
+1. On GitHub, open *Actions* → *Release* → *Run workflow* and select the `main` branch.
+1. Select the archetype to release. The version is the date of today, unless you enter another one.
+1. Run it with *Dry run* first. This builds, tests and signs everything, but does not upload anything.
+1. Run it again without *Dry run*. This uploads the archetypes to Maven Central and pushes the tags.
+1. Check the deployment at https://central.sonatype.com/publishing/deployments and publish it there.
+
+> 📝 Nothing is published automatically. If you drop a deployment instead of publishing it, delete its tags too, otherwise
+the same version can not be released again.
+
+The workflow needs the secrets `CENTRAL_TOKEN_USERNAME`, `CENTRAL_TOKEN_PASSWORD`, `OSSRH_GPG_KEY` and
+`OSSRH_GPG_SECRET_KEY_PASSWORD_NALUKIT_GITHUB_USER`.
+
 ## To get in touch with the developer
 Please visit use us at [Nalu Gitter room](https://gitter.im/Nalukit42/Lobby).

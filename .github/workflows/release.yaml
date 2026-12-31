@@ -1,0 +1,163 @@
+#
+# Releases one or both archetypes to Maven Central.
+#
+# The deployment is uploaded and validated only. It has to be published manually at
+# https://central.sonatype.com/publishing/deployments
+#
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      module:
+        description: 'Archetype to release'
+        required: true
+        default: 'both'
+        type: choice
+        options:
+          - both
+          - clean-modular-springboot-webapp
+          - modular-springboot-webapp
+      version:
+        description: 'Version (empty = date of today, e.g. 2026.12.27)'
+        required: false
+        type: string
+      dry_run:
+        description: 'Dry run: build and sign only, no upload, no tags'
+        required: true
+        default: true
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch and secrets
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          MAVEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          GPG_KEY: ${{ secrets.OSSRH_GPG_KEY }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.OSSRH_GPG_SECRET_KEY_PASSWORD_NALUKIT_GITHUB_USER }}
+        run: |
+          failed=false
+          if [[ "$DRY_RUN" != "true" && "$GITHUB_REF" != "refs/heads/main" ]]; then
+            echo "::error::Releases are only possible from the main branch"
+            failed=true
+          fi
+          check() {
+            if [[ -z "$2" ]]; then
+              echo "::error::Secret $1 is not available in this repository"
+              failed=true
+            fi
+          }
+          check CENTRAL_TOKEN_USERNAME "$MAVEN_USERNAME"
+          check CENTRAL_TOKEN_PASSWORD "$MAVEN_PASSWORD"
+          check OSSRH_GPG_KEY "$GPG_KEY"
+          check OSSRH_GPG_SECRET_KEY_PASSWORD_NALUKIT_GITHUB_USER "$MAVEN_GPG_PASSPHRASE"
+          [[ "$failed" == "false" ]]
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          server-id: central
+          server-username: MAVEN_USERNAME
+          server-password: MAVEN_PASSWORD
+
+      - name: Determine modules and version
+        env:
+          MODULE: ${{ inputs.module }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          if [[ "$MODULE" == "both" ]]; then
+            MODULES="clean-modular-springboot-webapp modular-springboot-webapp"
+          else
+            MODULES="$MODULE"
+          fi
+          if [[ -z "$VERSION" ]]; then
+            VERSION=$(TZ=Europe/Berlin date +%Y.%-m.%-d)
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]{4}\.[0-9]{1,2}\.[0-9]{1,2}([.-][0-9A-Za-z]+)*$ || "$VERSION" == *-SNAPSHOT ]]; then
+            echo "::error::'$VERSION' is not a valid release version"
+            exit 1
+          fi
+          for module in $MODULES; do
+            if [[ -n "$(git ls-remote --tags origin "refs/tags/$module-$VERSION")" ]]; then
+              echo "::error::Tag $module-$VERSION already exists"
+              exit 1
+            fi
+          done
+          echo "MODULES=$MODULES" >> "$GITHUB_ENV"
+          echo "RELEASE_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Set version, commit and tag (local only)
+        env:
+          ACTOR: ${{ github.actor }}
+          ACTOR_ID: ${{ github.actor_id }}
+        run: |
+          git config user.name "$ACTOR"
+          git config user.email "$ACTOR_ID+$ACTOR@users.noreply.github.com"
+          git checkout --detach
+          for module in $MODULES; do
+            mvn -B -ntp org.codehaus.mojo:versions-maven-plugin:2.26.0:set -DgenerateBackupPoms=false -DnewVersion="$RELEASE_VERSION" -pl "$module"
+            git add "$module/pom.xml"
+          done
+          git commit -m "Prepare release of $MODULES $RELEASE_VERSION"
+          if [[ -n "$(git status --porcelain)" ]]; then
+            echo "::error::Working tree is dirty after version updates"
+            git status --short
+            exit 1
+          fi
+          for module in $MODULES; do
+            git tag -a -m "Releasing $module $RELEASE_VERSION" "$module-$RELEASE_VERSION"
+          done
+
+      - name: Import GPG key
+        env:
+          GPG_KEY: ${{ secrets.OSSRH_GPG_KEY }}
+        run: echo -e "$GPG_KEY" | gpg --batch --import
+
+      # runs the integration tests of the archetypes too, nothing is uploaded if one of them fails
+      - name: Build, sign and upload to Maven Central
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          MAVEN_USERNAME: ${{ secrets.CENTRAL_TOKEN_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.CENTRAL_TOKEN_PASSWORD }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.OSSRH_GPG_SECRET_KEY_PASSWORD_NALUKIT_GITHUB_USER }}
+        run: mvn -B -ntp clean deploy -Prelease -DskipUpload="$DRY_RUN" -pl "${MODULES// /,}"
+
+      - name: Push tags
+        if: ${{ !inputs.dry_run }}
+        run: |
+          for module in $MODULES; do
+            git push origin "refs/tags/$module-$RELEASE_VERSION"
+          done
+
+      - name: Summary
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          {
+            echo "## $RELEASE_VERSION"
+            for module in $MODULES; do echo "* $module"; done
+            echo
+            if [[ "$DRY_RUN" == "true" ]]; then
+              echo "Dry run: nothing was uploaded and no tags were pushed."
+            else
+              echo "Uploaded and validated, but **not published yet**. Publish it at https://central.sonatype.com/publishing/deployments"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
